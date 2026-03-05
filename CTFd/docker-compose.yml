@@ -1,0 +1,58 @@
+version: '3'
+
+services:
+  ctfd:
+    image: ctfd/ctfd:latest
+    user: root
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - UPLOAD_FOLDER=/var/uploads
+      - DATABASE_URL=mysql+pymysql://ctfd:ctfd@db/ctfd
+      - REDIS_URL=redis://cache:6379
+      - SECRET_KEY=changeme_secret_key_for_production
+      - LOG_FOLDER=/var/log/CTFd
+      - ACCESS_LOG=-
+      - ERROR_LOG=-
+    # התיקון הקריטי: התקנת ה-Ping לפני עליית האתר
+    entrypoint: >
+      sh -c "apt-get update &&
+             apt-get install -y iputils-ping &&
+             /opt/CTFd/docker-entrypoint.sh"
+    volumes:
+      - .:/opt/CTFd
+      - /var/log/CTFd:/var/log/CTFd
+      - /var/uploads:/var/uploads
+    depends_on:
+      - db
+      - cache
+    networks:
+      default:
+
+  db:
+    image: mariadb:10.11
+    restart: always
+    environment:
+      - MYSQL_ROOT_PASSWORD=ctfd
+      - MYSQL_USER=ctfd
+      - MYSQL_PASSWORD=ctfd
+      - MYSQL_DATABASE=ctfd
+    volumes:
+      - .data/mysql:/var/lib/mysql
+    networks:
+      default:
+    # פתרון לגרסאות מריה-דיבי חדשות
+    command: [mysqld, --character-set-server=utf8mb4, --collation-server=utf8mb4_unicode_ci, --wait_timeout=28800, --log-warnings=0]
+
+  cache:
+    image: redis:4
+    restart: always
+    volumes:
+      - .data/redis:/data
+    networks:
+      default:
+
+networks:
+  default:
+    internal: false
